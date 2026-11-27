@@ -1,0 +1,1145 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Agenda pazienti</title>
+<meta name="theme-color" content="#0e6d74">
+<meta name="description" content="Agenda visite del lunedì e mercoledì, condivisa tra le postazioni dello studio.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap">
+<style>
+/* Layout: due colonne-giorno affiancate (lun / mer) come un registro d'ambulatorio, una colonna su telefono */
+:root{
+  --bg:#f3f5f6; --surface:#ffffff; --ink:#17232b; --muted:#5d6b74; --line:#dbe2e6;
+  --accent:#0e6d74; --accent-soft:#e1f0f0; --free:#f7f9fa;
+  --ok:#2f7d4b; --ok-soft:#e3f2e8; --warn:#9a6212; --warn-soft:#f8eedc; --bad:#a63a32; --bad-soft:#f8e4e1;
+  --extra:#6a4fa3; --extra-soft:#ece6f7;
+  --f-display:"Fraunces",Georgia,serif; --f-body:"IBM Plex Sans",system-ui,sans-serif; --f-mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1619; --surface:#172126; --ink:#e4ecef; --muted:#93a3ab; --line:#28363d;
+  --accent:#4fb8bf; --accent-soft:#16363a; --free:#131c20;
+  --ok:#6cc48c; --ok-soft:#173023; --warn:#e0a650; --warn-soft:#352812; --bad:#ef8a80; --bad-soft:#3a1b18;
+  --extra:#b49ae6; --extra-soft:#271f3a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1619; --surface:#172126; --ink:#e4ecef; --muted:#93a3ab; --line:#28363d;
+  --accent:#4fb8bf; --accent-soft:#16363a; --free:#131c20;
+  --ok:#6cc48c; --ok-soft:#173023; --warn:#e0a650; --warn-soft:#352812; --bad:#ef8a80; --bad-soft:#3a1b18;
+  --extra:#b49ae6; --extra-soft:#271f3a; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+img{max-width:100%}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.45}
+.wrap{max-width:1080px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 24px;margin-bottom:18px}
+h1{font-family:var(--f-display);font-weight:600;font-size:1.75rem;margin:0;letter-spacing:-.01em;text-wrap:balance}
+.sub{color:var(--muted);font-size:.9rem;margin-top:2px}
+.nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input,textarea{font:inherit;color:inherit}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 12px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--surface);font-weight:500}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn.danger.armed{background:var(--bad);color:var(--surface)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.week{font-family:var(--f-mono);font-size:.9rem;color:var(--muted);padding:0 6px;font-variant-numeric:tabular-nums}
+label.small{display:flex;align-items:center;gap:6px;font-size:.85rem;color:var(--muted)}
+select{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 8px}
+.search{flex:1 1 220px;max-width:340px}
+.search input{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 10px}
+.days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+@media (max-width:760px){.days{grid-template-columns:minmax(0,1fr)}}
+.day{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;min-width:0}
+.dayhead{padding:14px 16px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.dayhead h2{font-family:var(--f-display);font-weight:500;font-size:1.25rem;margin:0}
+.dayhead .hrs{font-family:var(--f-mono);font-size:.8rem;color:var(--muted)}
+.today .dayhead{background:var(--accent-soft)}
+.meter{display:flex;gap:10px;align-items:center;font-size:.82rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.bar{width:90px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.slots{list-style:none;margin:0;padding:0}
+.slot{display:grid;grid-template-columns:58px minmax(0,1fr);border-bottom:1px solid var(--line);min-height:44px}
+.slot:last-child{border-bottom:0}
+.t{font-family:var(--f-mono);font-size:.85rem;color:var(--muted);padding:12px 0 0 14px;font-variant-numeric:tabular-nums}
+.slot.hour .t{color:var(--ink);font-weight:500}
+.cell{display:flex;flex-direction:column;gap:4px;padding:5px 10px 5px 4px;min-width:0}
+.free{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;padding:8px 10px;border-radius:6px;color:var(--muted);font-size:.85rem;background:var(--free);border:1px dashed var(--line)}
+.free:hover{border-color:var(--accent);color:var(--accent)}
+.free:focus-visible{outline:2px solid var(--accent)}
+.appt{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;width:100%;padding:7px 10px;border-radius:6px;background:var(--accent-soft);border-left:3px solid var(--accent)}
+.appt:focus-visible{outline:2px solid var(--accent)}
+.appt .n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.appt .m{grid-column:1/-1;font-size:.82rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.appt.extra{background:var(--extra-soft);border-left-color:var(--extra)}
+.appt.s-presente{border-left-color:var(--warn)}
+.appt.s-visitato{border-left-color:var(--ok);opacity:.8}
+.appt.s-assente{border-left-color:var(--bad);opacity:.7}
+.appt.dim{opacity:.3}
+.pill{font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;padding:2px 7px;border-radius:99px;align-self:start;white-space:nowrap}
+.p-prenotato{background:var(--surface);color:var(--accent)}
+.p-presente{background:var(--warn-soft);color:var(--warn)}
+.p-visitato{background:var(--ok-soft);color:var(--ok)}
+.p-assente{background:var(--bad-soft);color:var(--bad)}
+.tag{color:var(--extra);font-weight:600;font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;margin-right:6px}
+.dayfoot{padding:12px 14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px;background:var(--free)}
+.dayfoot h3{margin:0;font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.addx{border:1px dashed var(--extra);color:var(--extra);background:transparent}
+.btn.pr{padding:5px 10px;font-size:.82rem;color:var(--accent);border-color:var(--accent)}
+.pr-msg{font-size:.8rem;color:var(--muted)}
+.gap{padding:10px 14px;font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:repeating-linear-gradient(135deg,var(--free) 0 8px,var(--bg) 8px 16px);border-bottom:1px solid var(--line);text-align:center}
+.oper{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 8px;width:150px}
+.folderbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 12px;margin-bottom:16px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.folderbar .ftext{flex:1 1 240px;min-width:0;font-size:.88rem}
+.folderbar .fbtns{display:flex;flex-wrap:wrap;gap:8px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--bad);flex:none}
+.dot.ok{background:var(--ok)} .dot.warn{background:var(--warn)}
+.days.off{opacity:.45;pointer-events:none}
+.who{font-size:.78rem;color:var(--muted)}
+.meter{flex-wrap:wrap}
+.btn.wa{padding:5px 10px;font-size:.82rem;color:var(--ok);border-color:var(--ok)}
+.wabox{display:flex;flex-direction:column;gap:10px}
+.wabox pre{margin:0;white-space:pre-wrap;font-family:var(--f-mono);font-size:.82rem;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;max-height:50vh;overflow:auto}
+.wabox .r{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.cont{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;padding:8px 10px;border-radius:6px;font-size:.85rem;color:var(--accent);background:var(--accent-soft);border-left:3px dotted var(--accent)}
+.cont:focus-visible{outline:2px solid var(--accent)}
+.lmodal{max-width:960px;display:flex;flex-direction:column;gap:12px}
+.bkmodal{max-width:640px;display:flex;flex-direction:column;gap:12px}
+.bkmodal .hint{margin:0;font-size:.86rem;color:var(--muted)}
+.bkslot{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.bkslot h3{margin:0;font-size:1rem;display:flex;align-items:center;gap:8px}
+.bkslot.ok{border-color:var(--ok)} .bkslot.warn{border-color:var(--warn);background:var(--warn-soft)} .bkslot.bad{border-color:var(--bad);background:var(--bad-soft)}
+.bkslot .st{font-size:.88rem}
+.bkslot .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.bkslot .row .btn,.bkactions .btn{padding:5px 10px;font-size:.84rem}
+.bkslot input{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:7px 9px;font-family:var(--f-mono);font-size:.84rem}
+.bkslot label{font-size:.8rem;color:var(--muted)}
+.bkslot a.btn{text-decoration:none;color:var(--ink)}
+.bkslot .warnline{font-size:.84rem;color:var(--bad)}
+.bkactions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.bkmsg{font-size:.88rem;padding:8px 10px;border-radius:8px;background:var(--accent-soft)}
+.gate{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(3px);padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.gatebox{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:28px 26px;max-width:440px;width:100%;display:flex;flex-direction:column;gap:14px;text-align:center}
+.gatebox h2{margin:0;font-family:var(--f-display);font-weight:600;font-size:1.5rem}
+.gatebox p{margin:0;color:var(--muted)}
+.gatebtn{font-size:1.05rem;padding:12px 18px}
+.gatehint{font-size:.84rem}
+.bkline{font-size:.8rem;color:var(--muted)}
+.bkline.bad{color:var(--bad);font-weight:600}
+.lhead{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.lhead h2{margin:0}
+.lfilters{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.lfilters input[type=search]{flex:1 1 220px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:7px 10px}
+.lcount{font-size:.85rem;color:var(--muted)}
+.ltable{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+.ltable table{width:100%;border-collapse:collapse;font-size:.88rem;min-width:640px}
+.ltable th{text-align:left;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--free);position:sticky;top:0}
+.ltable td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;font-variant-numeric:tabular-nums}
+.ltable tr.row{cursor:pointer}
+.ltable tr.row:hover td,.ltable tr.row:focus-visible td{background:var(--accent-soft)}
+.ltable tr.row:focus-visible{outline:2px solid var(--accent)}
+.ltable tr.dsep td{background:var(--free);font-weight:600;font-size:.8rem;color:var(--accent);padding:6px 10px}
+.ltable td.nm{font-weight:600}
+.fwarn{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;background:var(--warn-soft);color:var(--ink);border-left:3px solid var(--warn);border-radius:6px;padding:10px 12px;font-size:.86rem}
+.fwarn b{color:var(--warn)}
+.fwarn ul{margin:0;padding-left:18px}
+.fwarn .wbtns{display:flex;flex-wrap:wrap;gap:6px}
+.fwarn .btn{padding:4px 10px;font-size:.8rem}
+.day.holiday{border-color:var(--bad)}
+.day.holiday .dayhead{background:var(--bad-soft)}
+.day.holiday .dayhead h2{color:var(--bad)}
+.holtag{display:inline-block;margin-top:6px;font-size:.75rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--surface);background:var(--bad);border-radius:99px;padding:3px 10px}
+.day.holiday .slot .t{color:var(--bad)}
+.closed{padding:8px 10px;border-radius:6px;font-size:.85rem;color:var(--bad);background:var(--bad-soft);opacity:.8}
+.addx:disabled{border-color:var(--bad);color:var(--bad);cursor:not-allowed;opacity:.8}
+.status{font-size:.8rem;color:var(--muted);margin-top:14px}
+/* modale */
+.scrim{position:fixed;inset:0;background:color-mix(in srgb,var(--ink) 45%,transparent);display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));z-index:20}
+.modal{background:var(--surface);border-radius:14px;width:100%;max-width:460px;max-height:100%;overflow:auto;padding:20px;border:1px solid var(--line)}
+.modal h2{font-family:var(--f-display);font-weight:500;margin:0 0 2px;font-size:1.3rem}
+.modal .when{color:var(--muted);font-size:.88rem;margin-bottom:14px;font-family:var(--f-mono)}
+form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.f{display:flex;flex-direction:column;gap:4px;min-width:0}
+.f.full{grid-column:1/-1}
+.f span{font-size:.78rem;color:var(--muted);letter-spacing:.03em}
+.f input,.f textarea,.f select{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 10px;width:100%}
+.f textarea{min-height:70px;resize:vertical}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg label{cursor:pointer}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:inline-block;padding:5px 10px;border-radius:99px;border:1px solid var(--line);font-size:.82rem;color:var(--ink)}
+.seg input:checked+span{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.seg input:focus-visible+span{outline:2px solid var(--accent)}
+.actions{grid-column:1/-1;display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-top:4px}
+.actions .r{display:flex;gap:8px;margin-left:auto}
+.err{grid-column:1/-1;color:var(--bad);font-size:.85rem}
+@media (max-width:420px){form{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:no-preference){.appt,.free{transition:border-color .15s,opacity .15s}}
+#printarea{display:none}
+@media print{
+  @page{size:A4;margin:12mm}
+  body{background:#fff;color:#000}
+  body>*:not(#printarea){display:none!important}
+  #printarea{display:block;font-family:Arial,Helvetica,sans-serif;color:#000}
+  #printarea h1{font-size:16pt;margin:0 0 2mm}
+  #printarea p{font-size:9pt;margin:0 0 4mm;color:#444}
+  #printarea table{width:100%;border-collapse:collapse;font-size:9.5pt}
+  #printarea th{background:#0e6d74;color:#fff;text-align:left;padding:5px 6px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #printarea td{border:1px solid #ccd5da;padding:5px 6px;vertical-align:top}
+  #printarea td:first-child{font-weight:bold;width:14mm;white-space:nowrap}
+  #printarea tr.empty td{height:8mm}
+  #printarea tr.pg td{text-align:center;font-size:8pt;letter-spacing:.1em;text-transform:uppercase;color:#555;background:#eef1f2;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #printarea tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Agenda pazienti</h1>
+      <div class="sub">Lunedì 07:00–08:30, 13:00–13:30, 15:00–15:30 · Mercoledì 07:00–08:30, 14:00–14:30 · una visita ogni 15 minuti</div>
+    </div>
+    <div class="nav">
+      <button class="btn" id="prev" aria-label="Settimana precedente">←</button>
+      <span class="week" id="weeklabel"></span>
+      <button class="btn" id="next" aria-label="Settimana successiva">→</button>
+      <button class="btn" id="thisweek">Oggi</button>
+      <button class="btn" id="listbtn" type="button">Elenco pazienti</button>
+      <button class="btn primary" id="installbtn" type="button" hidden>Installa app</button>
+    </div>
+  </header>
+  <div class="nav" style="margin-bottom:16px">
+    <label class="small" for="oper">Operatore
+      <input id="oper" class="oper" placeholder="Nome segretaria" autocomplete="off">
+    </label>
+    <label class="small" for="wanum">WhatsApp Dr Bianchi
+      <input id="wanum" class="oper" type="tel" placeholder="es. 333 1234567" autocomplete="off">
+    </label>
+    <div class="search"><input id="q" type="search" placeholder="Cerca paziente in questa settimana…" aria-label="Cerca paziente"></div>
+  </div>
+  <div class="folderbar" id="folderbar">
+    <span class="dot" id="fdot"></span>
+    <span class="ftext"><span id="ftext">Nessuna cartella collegata.</span><br><span class="bkline" id="bkline"></span></span>
+    <span class="fbtns">
+      <button class="btn" id="bkopen" type="button">Cartelle e backup</button>
+      <button class="btn primary" id="fconnect" type="button">Scegli cartella condivisa</button>
+      <button class="btn" id="freconnect" type="button" hidden>Riconnetti</button>
+      <button class="btn" id="fmigrate" type="button" hidden></button>
+      <button class="btn" id="imp" type="button">Importa backup</button>
+      <input type="file" id="impfile" accept=".json,application/json" hidden>
+    </span>
+  </div>
+  <div class="days" id="days"></div>
+  <div class="status" id="status"></div>
+</div>
+<div id="printarea"></div>
+<div class="gate" id="gate" hidden>
+  <div class="gatebox" role="dialog" aria-modal="true" aria-labelledby="gatetitle">
+    <h2 id="gatetitle">Agenda pazienti</h2>
+    <p id="gatetext">Premi il pulsante per collegare la cartella condivisa e i backup.</p>
+    <button class="btn primary gatebtn" id="gatebtn" type="button">Apri l'agenda</button>
+    <p class="gatehint">Se Chrome mostra una finestra, scegli <b>«Consenti a ogni visita»</b>: dalla volta successiva le cartelle si attivano da sole e questa schermata non compare più.</p>
+  </div>
+</div>
+
+<div class="scrim" id="bkscrim" hidden>
+  <div class="modal bkmodal" role="dialog" aria-modal="true" aria-labelledby="bktitle">
+    <div class="lhead"><h2 id="bktitle">Cartelle e backup</h2><button class="btn" type="button" id="bkclose">Chiudi</button></div>
+    <p class="hint">La <b>cartella condivisa</b> contiene l'agenda. I due <b>backup</b> ricevono una copia completa di tutti i pazienti a ogni modifica, più una copia per ogni giorno. Mettili in posti diversi, per esempio uno sul NAS e uno su un altro PC o su un disco esterno, e mai dentro la cartella condivisa.</p>
+    <div class="bkslot" id="bkslot0"></div>
+    <div class="bkslot" id="bkslot1"></div>
+    <div class="bkslot" id="bkslot2"></div>
+    <div class="bkmsg" id="bkmsg" hidden></div>
+    <div class="bkactions">
+      <button class="btn" type="button" id="bkrestore">Ricostruisci l'agenda dal backup</button>
+      <button class="btn primary" type="button" id="bknow">Fai il backup adesso</button>
+    </div>
+  </div>
+</div>
+<div class="scrim" id="lscrim" hidden>
+  <div class="modal lmodal" role="dialog" aria-modal="true" aria-labelledby="ltitle">
+    <div class="lhead">
+      <h2 id="ltitle">Elenco pazienti</h2>
+      <button class="btn" type="button" id="lclose">Chiudi</button>
+    </div>
+    <div class="lfilters">
+      <input id="lq" type="search" placeholder="Cerca per nome, telefono o motivo…" aria-label="Cerca nell'elenco">
+      <div class="seg" role="radiogroup" aria-label="Periodo">
+        <label><input type="radio" name="lper" value="futuri" id="lp-f" checked><span>Da oggi in poi</span></label>
+        <label><input type="radio" name="lper" value="passati" id="lp-p"><span>Passati</span></label>
+        <label><input type="radio" name="lper" value="tutti" id="lp-t"><span>Tutti</span></label>
+      </div>
+      <button class="btn" type="button" id="lprint">Stampa elenco</button>
+    </div>
+    <div class="lcount" id="lcount"></div>
+    <div class="ltable"><table><thead><tr><th>Data</th><th>Ora</th><th>Paziente</th><th>Telefono</th><th>Motivo / note</th><th>Stato</th></tr></thead><tbody id="lbody"></tbody></table></div>
+  </div>
+</div>
+<div class="scrim" id="wascrim" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="watitle">
+    <div class="wabox">
+      <h2 id="watitle">Messaggio per il Dr Bianchi</h2>
+      <div class="when" id="wainfo"></div>
+      <pre id="watext"></pre>
+      <div class="r">
+        <button class="btn" type="button" id="waclose">Chiudi</button>
+        <button class="btn" type="button" id="wacopy">Copia testo</button>
+        <a class="btn primary" id="wago" href="#" target="_blank" rel="noopener" style="text-decoration:none">Apri WhatsApp</a>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="scrim" id="scrim" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mtitle">
+    <h2 id="mtitle">Nuovo paziente</h2>
+    <div class="when" id="mwhen"></div>
+    <form id="form" novalidate>
+      <label class="f"><span>Cognome</span><input id="f-cognome" autocomplete="off" required></label>
+      <label class="f"><span>Nome</span><input id="f-nome" autocomplete="off"></label>
+      <label class="f"><span>Telefono</span><input id="f-tel" type="tel" autocomplete="off"></label>
+      <label class="f"><span>Orario</span><input id="f-ora" type="time" step="300"></label>
+      <div class="f full"><span>Durata appuntamento</span>
+        <div class="seg">
+          <label><input type="radio" name="durata" value="15" id="du15"><span>15 minuti</span></label>
+          <label><input type="radio" name="durata" value="30" id="du30"><span>Mezz'ora (occupa 2 posti)</span></label>
+        </div>
+      </div>
+      <label class="f full"><span>Motivo / note</span><textarea id="f-note" placeholder="Es. controllo, prima visita, esami da portare"></textarea></label>
+      <div class="f full"><span>Stato</span>
+        <div class="seg" id="f-stato">
+          <label><input type="radio" name="stato" value="prenotato" id="st-p"><span>Prenotato</span></label>
+          <label><input type="radio" name="stato" value="presente" id="st-pr"><span>In sala d'attesa</span></label>
+          <label><input type="radio" name="stato" value="visitato" id="st-v"><span>Visitato</span></label>
+          <label><input type="radio" name="stato" value="assente" id="st-a"><span>Non presentato</span></label>
+        </div>
+      </div>
+      <div class="fwarn" id="fwarn" hidden></div>
+      <div class="err" id="ferr" hidden></div>
+      <div class="actions">
+        <button type="button" class="btn danger" id="del" hidden>Elimina</button>
+        <div class="r">
+          <button type="button" class="btn" id="cancel">Annulla</button>
+          <button type="submit" class="btn primary" id="save">Salva</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+(function(){
+  const DAYS = [
+    {dow:1, name:"Lunedì", ranges:[["07:00","08:30"],["13:00","13:30"],["15:00","15:30"]]},
+    {dow:3, name:"Mercoledì", ranges:[["07:00","08:30"],["14:00","14:30"]]}
+  ];
+  const hoursLabel = (day,sep) => day.ranges.map(r=>r[0]+sep+r[1]).join(" e ");
+  const gapsFor = day => day.ranges.slice(1).map((r,i)=>[day.ranges[i][1], r[0]]);
+  const STATI = {prenotato:"Prenotato", presente:"In attesa", visitato:"Visitato", assente:"Assente"};
+  const $ = id => document.getElementById(id);
+  const ls = { get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}} };
+
+  let appts = {};          // id -> record
+  let weekStart = monday(new Date());
+  const dur = 15;
+  let store = null;        // {save(id,rec), remove(rec)}
+  let root = null;         // cartella condivisa
+  let editingBase = null;  // "modificato" della scheda aperta
+  let lastSig = "";
+  let editing = null;      // {id, date, extra}
+
+  function monday(d){ const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()); const w=(x.getDay()+6)%7; x.setDate(x.getDate()-w); return x; }
+  function addDays(d,n){ const x=new Date(d); x.setDate(x.getDate()+n); return x; }
+  function iso(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+  function toMin(t){ const [h,m]=t.split(":").map(Number); return h*60+m; }
+  function toTime(m){ return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"); }
+  const fmtDay = new Intl.DateTimeFormat("it-IT",{day:"numeric",month:"long"});
+  const fmtShort = new Intl.DateTimeFormat("it-IT",{day:"numeric",month:"short"});
+
+  const durOf = a => (a && +a.durata===30) ? 30 : 15;
+  const endOf = a => toTime(toMin(a.time)+durOf(a));
+  const covers = a => a.time ? (durOf(a)===30 ? [a.time, toTime(toMin(a.time)+15)] : [a.time]) : [];
+  const fullName = a => [a.cognome,a.nome].filter(Boolean).join(" ");
+  // ---------- festività nazionali italiane ----------
+  function easter(y){ // calcolo gregoriano (Meeus)
+    const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),
+      h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),
+      mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;
+    return new Date(y,mo-1,da);
+  }
+  const holCache={};
+  function holidaysOf(y){
+    if(holCache[y]) return holCache[y];
+    const H={}; const add=(m,d,n)=>H[y+"-"+String(m).padStart(2,"0")+"-"+String(d).padStart(2,"0")]=n;
+    add(1,1,"Capodanno"); add(1,6,"Epifania"); add(4,25,"Festa della Liberazione"); add(5,1,"Festa dei Lavoratori");
+    add(6,2,"Festa della Repubblica"); add(8,15,"Ferragosto"); add(11,1,"Ognissanti"); add(12,8,"Immacolata Concezione");
+    add(12,25,"Natale"); add(12,26,"Santo Stefano");
+    if(y>=2026) add(10,4,"San Francesco d'Assisi");
+    const e=easter(y); H[iso(e)]="Pasqua"; H[iso(addDays(e,1))]="Lunedì dell'Angelo (Pasquetta)";
+    return holCache[y]=H;
+  }
+  const holiday = date => holidaysOf(+date.slice(0,4))[date] || null;
+
+  function slotsFor(day){ const out=[]; for(const [a,b] of day.ranges) for(let m=toMin(a); m<toMin(b); m+=dur) out.push(toTime(m)); return out; }
+
+  function render(){
+    const q = $("q").value.trim().toLowerCase();
+    $("weeklabel").textContent = fmtShort.format(weekStart)+" – "+fmtShort.format(addDays(weekStart,6));
+    const todayIso = iso(new Date());
+    const host = $("days"); host.textContent = "";
+    for(const day of DAYS){
+      const date = iso(addDays(weekStart, day.dow-1));
+      const list = Object.values(appts).filter(a=>a.date===date);
+      const slots = slotsFor(day);
+      const times = new Set(slots);
+      list.forEach(a=>{ if(a.time) times.add(a.time); });
+      const sorted = [...times].sort();
+      const busy = new Map();
+      list.filter(a=>!a.extra).forEach(a=>covers(a).forEach(s=>{ if(!busy.has(s)) busy.set(s,a); }));
+      const booked = slots.filter(s=>busy.has(s)).length;
+
+      const sec = document.createElement("section");
+      const hol = holiday(date);
+      sec.className = "day"+(date===todayIso?" today":"")+(hol?" holiday":"");
+      sec.innerHTML = `<div class="dayhead"><div><h2></h2><div class="hrs">${hoursLabel(day,"–")} · visite ogni ${dur} min</div></div>
+        <div class="meter"><span class="cnt"></span><span class="bar"><i></i></span><button class="btn pr" type="button">Stampa giorno</button><button class="btn wa" type="button">WhatsApp al medico</button></div></div><ol class="slots"></ol>
+        <div class="dayfoot"><h3>Pazienti extra senza orario</h3><div class="xl" style="display:flex;flex-direction:column;gap:4px"></div>
+        <button class="btn addx" type="button">+ Aggiungi paziente extra</button></div>`;
+      sec.querySelector("h2").textContent = day.name+" "+fmtDay.format(addDays(weekStart,day.dow-1));
+      if(hol){ const hb=document.createElement("div"); hb.className="holtag"; hb.textContent="Festivo · "+hol+" · studio chiuso"; sec.querySelector(".dayhead > div").appendChild(hb);
+        const ax=sec.querySelector(".addx"); ax.disabled=true; ax.textContent="Festivo: non si possono aggiungere pazienti"; }
+      sec.querySelector(".cnt").textContent = `${booked}/${slots.length} slot · ${list.length} pazienti`;
+      sec.querySelector(".bar i").style.width = (slots.length? Math.round(booked/slots.length*100):0)+"%";
+
+      const ol = sec.querySelector(".slots");
+      const gaps = gapsFor(day); let gi = 0;
+      for(const t of sorted){
+        while(gi<gaps.length && toMin(t)>=toMin(gaps[gi][0])){
+          const g=document.createElement("li"); g.className="gap";
+          g.textContent="Chiuso "+gaps[gi][0]+"–"+gaps[gi][1]; ol.appendChild(g); gi++;
+        }
+        const li = document.createElement("li");
+        li.className = "slot"+(t.endsWith(":00")?" hour":"");
+        const tt = document.createElement("div"); tt.className="t"; tt.textContent=t; li.appendChild(tt);
+        const cell = document.createElement("div"); cell.className="cell";
+        const here = list.filter(a=>a.time===t).sort((a,b)=>(a.extra?1:0)-(b.extra?1:0));
+        here.forEach(a=>cell.appendChild(apptBtn(a,q)));
+        const owner = busy.get(t);
+        if(owner && owner.time!==t){
+          const c=document.createElement("button"); c.type="button"; c.className="cont";
+          c.textContent="↳ segue "+(fullName(owner)||"paziente")+" ("+owner.time+"–"+endOf(owner)+")";
+          c.addEventListener("click",()=>openForm(owner)); cell.appendChild(c);
+        }
+        if(slots.includes(t) && !busy.has(t) && hol){
+          const x=document.createElement("div"); x.className="closed"; x.textContent="Festivo — chiuso"; cell.appendChild(x);
+        } else if(slots.includes(t) && !busy.has(t)){
+          const b=document.createElement("button"); b.type="button"; b.className="free"; b.textContent="Libero — aggiungi";
+          b.addEventListener("click",()=>openForm({date, time:t, extra:false})); cell.appendChild(b);
+        }
+        li.appendChild(cell); ol.appendChild(li);
+      }
+      const xl = sec.querySelector(".xl");
+      const untimed = list.filter(a=>!a.time).sort((a,b)=>(a.created||0)-(b.created||0));
+      if(!untimed.length){ const p=document.createElement("div"); p.style.cssText="font-size:.85rem;color:var(--muted)"; p.textContent="Nessuno. Gli extra con orario compaiono nella griglia."; xl.appendChild(p); }
+      untimed.forEach(a=>xl.appendChild(apptBtn(a,q)));
+      sec.querySelector(".pr").addEventListener("click",()=>printDay(day,date));
+      sec.querySelector(".wa").addEventListener("click",()=>sendWhatsApp(day,date));
+      sec.querySelector(".addx").addEventListener("click",()=>{ if(!hol) openForm({date, time:"", extra:true}); });
+      host.appendChild(sec);
+    }
+  }
+
+  function apptBtn(a,q){
+    const b=document.createElement("button"); b.type="button";
+    const st=a.stato||"prenotato";
+    b.className="appt s-"+st+(a.extra?" extra":"");
+    const full=[a.cognome,a.nome].filter(Boolean).join(" ");
+    if(q && !(full+" "+(a.tel||"")+" "+(a.note||"")).toLowerCase().includes(q)) b.classList.add("dim");
+    const n=document.createElement("span"); n.className="n";
+    if(a.extra){ const tg=document.createElement("span"); tg.className="tag"; tg.textContent="Extra"; n.appendChild(tg); }
+    n.appendChild(document.createTextNode(full||"Senza nome"));
+    const p=document.createElement("span"); p.className="pill p-"+st; p.textContent=STATI[st];
+    const m=document.createElement("span"); m.className="m"; m.textContent=[durOf(a)===30?"30 min":"",a.tel,a.note].filter(Boolean).join(" · ")||" ";
+    if(a.operatore) b.title="Ultima modifica: "+a.operatore;
+    b.append(n,p,m);
+    b.addEventListener("click",()=>openForm(a));
+    return b;
+  }
+
+  // ---------- WhatsApp al medico (solo appuntamenti occupati) ----------
+  $("wanum").value = ls.get("agenda.wanum")||"";
+  $("wanum").addEventListener("input",()=>ls.set("agenda.wanum",$("wanum").value.trim()));
+  function waNumber(){
+    let n=$("wanum").value.replace(/[^\d+]/g,"");
+    if(n.startsWith("+")) n=n.slice(1); else if(n.startsWith("00")) n=n.slice(2);
+    else if(/^3\d{8,9}$/.test(n)) n="39"+n;   // cellulare italiano senza prefisso
+    return n;
+  }
+  function waText(day,date){
+    const d=new Date(date+"T12:00:00");
+    const giorno=new Intl.DateTimeFormat("it-IT",{weekday:"long",day:"numeric",month:"long"}).format(d);
+    const list=Object.values(appts).filter(a=>a.date===date);
+    const timed=list.filter(a=>a.time).sort((a,b)=>a.time.localeCompare(b.time)||((a.extra?1:0)-(b.extra?1:0)));
+    const untimed=list.filter(a=>!a.time).sort((a,b)=>(a.created||0)-(b.created||0));
+    const line=a=>{ const nm=[a.cognome,a.nome].filter(Boolean).join(" ");
+      return `${a.time?(durOf(a)===30?a.time+"-"+endOf(a):a.time):"--:--"}  ${nm}${durOf(a)===30?" (30 min)":""}${a.note?" - "+a.note:""}${a.extra?" (extra)":""}${a.stato==="assente"?" [non presentato]":""}`; };
+    const lines=[`Dr Bianchi, appuntamenti di ${giorno}:`, ""];
+    timed.forEach(a=>lines.push(line(a)));
+    if(untimed.length){ lines.push("", "Extra senza orario:"); untimed.forEach(a=>lines.push(line(a))); }
+    lines.push("", `Totale: ${list.length} pazient${list.length===1?"e":"i"}`);
+    return {text:lines.join("\n"), n:list.length, giorno};
+  }
+  function sendWhatsApp(day,date){
+    const {text,n,giorno}=waText(day,date);
+    if(!n){ $("status").textContent=`Nessun paziente prenotato per ${giorno}: non c'è niente da inviare.`; return; }
+    const num=waNumber();
+    $("watext").textContent=text;
+    $("wainfo").textContent = num ? `${n} appuntamenti · verrà aperta la chat con +${num}` : `${n} appuntamenti · nessun numero impostato: WhatsApp ti chiederà a chi inviarlo`;
+    $("wago").href = "https://api.whatsapp.com/send?"+(num?"phone="+num+"&":"")+"text="+encodeURIComponent(text);
+    $("wacopy").textContent="Copia testo";
+    $("wascrim").hidden=false; $("wago").focus();
+  }
+  $("waclose").addEventListener("click",()=>$("wascrim").hidden=true);
+  $("wascrim").addEventListener("click",e=>{ if(e.target===$("wascrim")) $("wascrim").hidden=true; });
+  $("wago").addEventListener("click",()=>setTimeout(()=>$("wascrim").hidden=true,300));
+  $("wacopy").addEventListener("click",async()=>{
+    const t=$("watext").textContent;
+    try{ await navigator.clipboard.writeText(t); $("wacopy").textContent="Copiato"; }
+    catch(e){ const rg=document.createRange(); rg.selectNodeContents($("watext")); const sel=getSelection(); sel.removeAllRanges(); sel.addRange(rg); $("wacopy").textContent="Selezionato: premi Ctrl+C"; }
+  });
+
+  async function loadAll(){
+    if(!root) return [];
+    let a; try{ a=await root.getDirectoryHandle("appuntamenti",{create:true}); }catch(e){ return []; }
+    const out=[];
+    for await (const [name,h] of a.entries()){ if(h.kind==="directory" && /^\d{4}-\d{2}-\d{2}$/.test(name)) out.push(...await readDay(name)); }
+    return out;
+  }
+  // ---------- avvisi: già in rubrica / altro appuntamento futuro ----------
+  let formAll=null;
+  const norm = v => (v||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z]/g,"");
+  const digits = v => (v||"").replace(/\D/g,"").replace(/^(0039|39)(?=3\d{8,9}$)/,"");
+  const fmtW = new Intl.DateTimeFormat("it-IT",{weekday:"short",day:"numeric",month:"short"});
+  function samePatient(a, c, n, t){
+    if(t.length>=6 && digits(a.tel)===t) return true;
+    if(!c || norm(a.cognome)!==c) return false;
+    const an=norm(a.nome);
+    return !n || !an || an===n || an.startsWith(n) || n.startsWith(an);
+  }
+  function checkPatient(){
+    const box=$("fwarn");
+    if(!editing || !formAll){ box.hidden=true; return; }
+    const c=norm($("f-cognome").value), n=norm($("f-nome").value), t=digits($("f-tel").value);
+    if(c.length<2 && t.length<6){ box.hidden=true; return; }
+    const isNew=!editing.id, today=iso(new Date());
+    const matches=formAll.filter(a=>a.id!==editing.id && samePatient(a,c,n,t));
+    if(!matches.length){ box.hidden=true; return; }
+    const byDate=(x,y)=>x.date.localeCompare(y.date)||(x.time||"99").localeCompare(y.time||"99");
+    const future=matches.filter(a=>a.date>=today && a.stato!=="assente").sort(byDate);
+    const past=matches.filter(a=>a.date<today).sort(byDate);
+    const people=[...new Map(matches.map(a=>[norm(a.cognome)+"|"+norm(a.nome)+"|"+digits(a.tel), a])).values()];
+    box.textContent="";
+    const add=(html)=>{ const d=document.createElement("div"); d.innerHTML=html; box.appendChild(d); return d; };
+    if(isNew){
+      const p=people[people.length-1];
+      const who=people.length>1 ? `${people.length} pazienti simili` : esc(fullName(p))+(p.tel?` · tel. ${esc(p.tel)}`:"");
+      add(`<b>Già in rubrica:</b> ${who}`+(past.length?` · ultima visita ${fmtW.format(new Date(past[past.length-1].date+"T12:00:00"))}`:"")+` · ${matches.length} appuntament${matches.length===1?"o":"i"} in totale`);
+      if(people.length>1) add("<ul>"+people.slice(0,5).map(x=>`<li>${esc(fullName(x))}${x.tel?" · "+esc(x.tel):""}</li>`).join("")+"</ul>");
+      const fill=people.length===1 ? people[0] : null;
+      if(fill && ((!$("f-nome").value.trim() && fill.nome) || (!$("f-tel").value.trim() && fill.tel))){
+        const w=add('<span class="wbtns"><button type="button" class="btn">Usa nome e telefono della rubrica</button></span>');
+        w.querySelector("button").addEventListener("click",()=>{ if(!$("f-nome").value.trim()) $("f-nome").value=fill.nome||""; if(!$("f-tel").value.trim()) $("f-tel").value=fill.tel||""; if(!$("f-cognome").value.trim()) $("f-cognome").value=fill.cognome||""; checkPatient(); });
+      }
+    }
+    if(future.length){
+      add(`<b>Ha già ${future.length===1?"un altro appuntamento":future.length+" altri appuntamenti"} in programma:</b>`);
+      add("<ul>"+future.slice(0,4).map(a=>`<li>${esc(fmtW.format(new Date(a.date+"T12:00:00")))} ${a.time?"alle "+esc(typeof timeLabel==="function"?timeLabel(a):a.time):"(extra senza orario)"}${a.note?" · "+esc(a.note):""}</li>`).join("")+(future.length>4?`<li>…e altri ${future.length-4}</li>`:"")+"</ul>");
+    }
+    box.hidden = !box.childNodes.length;
+  }
+  let ckT=null;
+  ["f-cognome","f-nome","f-tel"].forEach(id=>$(id).addEventListener("input",()=>{ clearTimeout(ckT); ckT=setTimeout(checkPatient,250); }));
+
+  // ---------- elenco pazienti ----------
+  let allList=[];
+  const fmtList=new Intl.DateTimeFormat("it-IT",{weekday:"short",day:"numeric",month:"short",year:"numeric"});
+  function listFiltered(){
+    const q=$("lq").value.trim().toLowerCase(), per=(document.querySelector('input[name="lper"]:checked')||{}).value||"futuri";
+    const today=iso(new Date());
+    return allList.filter(a=>{
+      if(per==="futuri" && a.date<today) return false;
+      if(per==="passati" && a.date>=today) return false;
+      if(q && !([a.cognome,a.nome,a.tel,a.note].filter(Boolean).join(" ").toLowerCase().includes(q))) return false;
+      return true;
+    }).sort((a,b)=> per==="passati" ? (b.date.localeCompare(a.date)||(a.time||"99").localeCompare(b.time||"99"))
+                                    : (a.date.localeCompare(b.date)||(a.time||"99").localeCompare(b.time||"99")));
+  }
+  function timeLabel(a){ if(!a.time) return "extra"; return durOf(a)===30 ? a.time+"–"+endOf(a) : a.time; }
+  function renderList(){
+    const rows=listFiltered(), tb=$("lbody"); tb.textContent="";
+    const pz=new Set(rows.map(a=>fullName(a).toLowerCase())).size;
+    $("lcount").textContent = rows.length ? `${rows.length} appuntament${rows.length===1?"o":"i"} · ${pz} pazient${pz===1?"e":"i diversi"}` : (allList.length ? "Nessun appuntamento corrisponde alla ricerca." : "Nessun paziente inserito finora.");
+    let last="";
+    for(const a of rows){
+      if(a.date!==last){ last=a.date; const tr=document.createElement("tr"); tr.className="dsep"; const td=document.createElement("td"); td.colSpan=6; td.textContent=fmtList.format(new Date(a.date+"T12:00:00")); tr.appendChild(td); tb.appendChild(tr); }
+      const tr=document.createElement("tr"); tr.className="row"; tr.tabIndex=0;
+      const cells=[fmtList.format(new Date(a.date+"T12:00:00")).replace(/ \d{4}$/,""), timeLabel(a), (a.extra?"[extra] ":"")+(fullName(a)||"Senza nome"), a.tel||"", a.note||"", STATI[a.stato||"prenotato"]];
+      cells.forEach((c,i)=>{ const td=document.createElement("td"); td.textContent=c; if(i===2) td.className="nm"; tr.appendChild(td); });
+      const go=()=>jumpTo(a);
+      tr.addEventListener("click",go); tr.addEventListener("keydown",e=>{ if(e.key==="Enter") go(); });
+      tb.appendChild(tr);
+    }
+  }
+  async function openList(){
+    $("lcount").textContent="Caricamento…"; $("lbody").textContent=""; $("lscrim").hidden=false;
+    try{ allList=await loadAll(); }catch(e){ allList=[]; }
+    renderList(); $("lq").focus();
+  }
+  async function jumpTo(a){
+    $("lscrim").hidden=true;
+    weekStart=monday(new Date(a.date+"T12:00:00"));
+    if(typeof sync==="function"){ appts={}; lastSig=""; render(); await sync(true); } else render();
+    openForm(appts[a.id]||a);
+  }
+  $("listbtn").addEventListener("click",openList);
+  $("lclose").addEventListener("click",()=>$("lscrim").hidden=true);
+  $("lscrim").addEventListener("click",e=>{ if(e.target===$("lscrim")) $("lscrim").hidden=true; });
+  $("lq").addEventListener("input",renderList);
+  document.querySelectorAll('input[name="lper"]').forEach(r=>r.addEventListener("change",renderList));
+  $("lprint").addEventListener("click",()=>{
+    const rows=listFiltered(); const per=(document.querySelector('input[name="lper"]:checked')||{}).value;
+    const tit={futuri:"da oggi in poi",passati:"passati",tutti:"tutti"}[per];
+    let html="", last="";
+    rows.forEach(a=>{
+      if(a.date!==last){ last=a.date; html+=`<tr class="pg"><td colspan="5">${esc(fmtList.format(new Date(a.date+"T12:00:00")))}</td></tr>`; }
+      html+=`<tr><td>${esc(timeLabel(a))}</td><td>${a.extra?"<b>[EXTRA]</b> ":""}${esc(fullName(a))}</td><td>${esc(a.tel)}</td><td>${esc(a.note)}</td><td>${STATI[a.stato||"prenotato"]}</td></tr>`;
+    });
+    $("printarea").innerHTML=`<h1>Elenco pazienti – ${tit}</h1><p>${rows.length} appuntamenti${$("lq").value.trim()?" · ricerca: "+esc($("lq").value.trim()):""} · stampato il ${new Date().toLocaleDateString("it-IT")}</p>
+      <table><thead><tr><th>Ora</th><th>Paziente</th><th>Telefono</th><th>Motivo / note</th><th>Stato</th></tr></thead><tbody>${html}</tbody></table>`;
+    window.print();
+  });
+
+  // ---------- stampa del giorno ----------
+  function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+  function printDay(day,date){
+    const d = new Date(date+"T12:00:00");
+    const titolo = day.name+" "+new Intl.DateTimeFormat("it-IT",{day:"numeric",month:"long",year:"numeric"}).format(d);
+    const list = Object.values(appts).filter(a=>a.date===date);
+    const times = [...new Set([...slotsFor(day), ...list.filter(a=>a.time).map(a=>a.time)])].sort();
+    const gaps=gapsFor(day); let gi=0; let rows="";
+    for(const t of times){
+      while(gi<gaps.length && toMin(t)>=toMin(gaps[gi][0])){ rows+=`<tr class="pg"><td colspan="5">Chiuso ${gaps[gi][0]}–${gaps[gi][1]}</td></tr>`; gi++; }
+      const here=list.filter(a=>a.time===t).sort((a,b)=>(a.extra?1:0)-(b.extra?1:0));
+      if(!here.length && !list.some(a=>!a.extra && covers(a).includes(t))) rows+=`<tr class="empty"><td>${t}</td><td></td><td></td><td></td><td></td></tr>`;
+      const ow=list.find(a=>!a.extra && a.time!==t && covers(a).includes(t));
+      if(ow && !here.length){ rows+=`<tr><td>${t}</td><td colspan="4" style="color:#555">↳ segue ${esc(fullName(ow))} (${ow.time}–${endOf(ow)})</td></tr>`; continue; }
+      here.forEach(a=>rows+=`<tr><td>${durOf(a)===30?t+"<br>–"+endOf(a):t}</td><td>${a.extra?"<b>[EXTRA]</b> ":""}${esc([a.cognome,a.nome].filter(Boolean).join(" "))}</td><td>${esc(a.tel)}</td><td>${esc(a.note)}</td><td>${STATI[a.stato||"prenotato"]}</td></tr>`);
+    }
+    list.filter(a=>!a.time).sort((a,b)=>(a.created||0)-(b.created||0))
+      .forEach(a=>rows+=`<tr><td>extra</td><td>${esc([a.cognome,a.nome].filter(Boolean).join(" "))}</td><td>${esc(a.tel)}</td><td>${esc(a.note)}</td><td>${STATI[a.stato||"prenotato"]}</td></tr>`);
+    $("printarea").innerHTML = `<h1>Agenda pazienti – ${titolo}</h1>
+      ${holiday(date)?`<p style="color:#a63a32;font-weight:bold">FESTIVO: ${holiday(date)} – studio chiuso</p>`:""}
+      <p>Orario ${hoursLabel(day,"–")} · visite ogni ${dur} min · ${list.length} pazienti</p>
+      <table><thead><tr><th>Ora</th><th>Paziente</th><th>Telefono</th><th>Motivo / note</th><th>Stato</th></tr></thead><tbody>${rows}</tbody></table>`;
+    window.print();
+  }
+
+
+  // ---------- modale ----------
+  let armed=false;
+  function openForm(a){
+    editing = a;
+    if(!root){ flashFolder(); return; }
+    const isNew = !a.id;
+    $("mtitle").textContent = isNew ? (a.extra?"Paziente extra":"Nuovo paziente") : "Modifica paziente";
+    const d = new Date(a.date+"T12:00:00");
+    $("mwhen").textContent = new Intl.DateTimeFormat("it-IT",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(d)+(a.time?" · ore "+a.time:"")
+      +(a.modificato?" · ultima modifica "+new Date(a.modificato).toLocaleString("it-IT",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"})+(a.operatore?" ("+a.operatore+")":""):"");
+    editingBase = a.id ? (a.modificato||"") : null;
+    $("f-cognome").value=a.cognome||""; $("f-nome").value=a.nome||""; $("f-tel").value=a.tel||"";
+    $("f-note").value=a.note||""; $("f-ora").value=a.time||"";
+    const st=a.stato||"prenotato"; document.querySelectorAll('input[name="stato"]').forEach(r=>r.checked=r.value===st);
+    const du=String(durOf(a)); document.querySelectorAll('input[name="durata"]').forEach(r=>r.checked=r.value===du);
+    $("del").hidden=isNew; armed=false; $("del").classList.remove("armed"); $("del").textContent="Elimina";
+    $("ferr").hidden=true; $("fwarn").hidden=true;
+    formAll=null; loadAll().then(l=>{ if(editing===a){ formAll=l; checkPatient(); } }).catch(()=>{});
+    $("scrim").hidden=false; setTimeout(()=>$("f-cognome").focus(),0);
+  }
+  function closeForm(){ $("scrim").hidden=true; editing=null; }
+  $("cancel").addEventListener("click",closeForm);
+  $("scrim").addEventListener("click",e=>{ if(e.target===$("scrim")) closeForm(); });
+  document.addEventListener("keydown",e=>{ if(e.key!=="Escape") return; if(!$("wascrim").hidden) $("wascrim").hidden=true; else if(!$("scrim").hidden) closeForm(); else if(!$("lscrim").hidden) $("lscrim").hidden=true; });
+
+  $("form").addEventListener("submit",async e=>{
+    e.preventDefault();
+    const cognome=$("f-cognome").value.trim(), nome=$("f-nome").value.trim();
+    if(!cognome && !nome){ showErr("Inserisci almeno il cognome del paziente."); return; }
+    const time=$("f-ora").value||"";
+    $("save").disabled=true;
+    try{ await sync(true); } catch(e){}
+    $("save").disabled=false;
+    const day = DAYS.find(d=>d.dow===new Date(editing.date+"T12:00:00").getDay());
+    if(!editing.id && holiday(editing.date)){ showErr(`${holiday(editing.date)}: è un giorno festivo, lo studio è chiuso. Scegli un altro giorno.`); return; }
+    const inGrid = time && slotsFor(day).includes(time);
+    const durata = +((document.querySelector('input[name="durata"]:checked')||{}).value||15);
+    const others = Object.values(appts).filter(a=>a.date===editing.date && !a.extra && a.id!==editing.id);
+    const clash = time && others.find(a=>covers(a).includes(time));
+    if(time && durata===30){
+      const second = toTime(toMin(time)+15);
+      if(inGrid && !slotsFor(day).includes(second)){ showErr(`Con mezz'ora l'appuntamento finirebbe alle ${toTime(toMin(time)+30)}, fuori orario. Scegli 15 minuti o un altro orario.`); return; }
+      const c2 = others.find(a=>covers(a).includes(second));
+      if(inGrid && !clash && !editing.extra && c2){ showErr(`Per la mezz'ora serve anche il posto delle ${second}, già occupato da ${fullName(c2)}${c2.operatore?" (inserito da "+c2.operatore+")":""}. Scegli 15 minuti o un altro orario.`); return; }
+    }
+    const rec = {
+      date: editing.date, time, cognome, nome,
+      tel: $("f-tel").value.trim(), note: $("f-note").value.trim(),
+      stato: (document.querySelector('input[name="stato"]:checked')||{}).value||"prenotato",
+      durata,
+      // resta "extra" se era nato extra, se l'orario è fuori griglia, o se lo slot è già occupato
+      extra: !!(editing.extra || !inGrid || clash),
+      created: editing.created || Date.now()
+    };
+    // lo slot era libero quando ho aperto la scheda ma nel frattempo l'altra postazione l'ha occupato
+    if(clash && !editing.extra && !editing.confirmExtra && time===editing.time){
+      editing.confirmExtra=true;
+      showErr(`Nel frattempo le ${time} sono state prenotate per ${[clash.cognome,clash.nome].filter(Boolean).join(" ")}${clash.operatore?" (da "+clash.operatore+")":""}. Cambia orario, oppure premi di nuovo Salva per inserirlo come extra alle ${time}.`);
+      return;
+    }
+    const id = editing.id || (rec.date.replace(/-/g,"")+"-"+time.replace(":","")+"-"+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+    $("save").disabled=true;
+    try{ await store.save(id,rec); closeForm(); }
+    catch(err){
+      if(err&&err.code==="changed") showErr(`Questo paziente è stato modificato${err.by?" da "+err.by:""} mentre la scheda era aperta. Chiudi e riaprila per vedere la versione aggiornata.`);
+      else if(err&&err.code==="deleted") showErr("Questo paziente è stato eliminato dall'altra postazione.");
+      else showErr("Non riesco a scrivere nella cartella condivisa. Controlla che sia raggiungibile e riprova.");
+    }
+    finally{ $("save").disabled=false; }
+  });
+  $("del").addEventListener("click",async ()=>{
+    if(!armed){ armed=true; $("del").classList.add("armed"); $("del").textContent="Conferma eliminazione"; return; }
+    try{ await store.remove(editing); closeForm(); } catch(e){ showErr("Eliminazione non riuscita: controlla che la cartella condivisa sia raggiungibile."); }
+  });
+  function showErr(m){ $("ferr").textContent=m; $("ferr").hidden=false; }
+
+  // ---------- navigazione ----------
+  const goWeek=w=>{ weekStart=w; appts={}; lastSig=""; render(); sync(); };
+  $("prev").addEventListener("click",()=>goWeek(addDays(weekStart,-7)));
+  $("next").addEventListener("click",()=>goWeek(addDays(weekStart,7)));
+  $("thisweek").addEventListener("click",()=>goWeek(monday(new Date())));
+  $("q").addEventListener("input",render);
+
+  // ---------- cartella condivisa ----------
+  // Struttura: <cartella>/appuntamenti/AAAA-MM-GG/<id>.json — un file per paziente,
+  // così due postazioni non si sovrascrivono mai a vicenda.
+  const idb = {
+    open(){ return new Promise((res,rej)=>{ const q=indexedDB.open("agenda-pazienti",1); q.onupgradeneeded=()=>q.result.createObjectStore("kv"); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); }); },
+    async get(k){ try{ const db=await this.open(); return await new Promise(res=>{ const q=db.transaction("kv").objectStore("kv").get(k); q.onsuccess=()=>res(q.result); q.onerror=()=>res(null); }); }catch(e){ return null; } },
+    async set(k,v){ try{ const db=await this.open(); await new Promise(res=>{ const t=db.transaction("kv","readwrite"); t.objectStore("kv").put(v,k); t.oncomplete=res; t.onerror=res; }); }catch(e){} }
+  };
+  const cache = new Map();
+  const operatore = () => $("oper").value.trim();
+  $("oper").value = ls.get("agenda.operatore")||"";
+  $("oper").addEventListener("input",()=>ls.set("agenda.operatore",operatore()));
+
+  async function dayDir(date, create){
+    const a = await root.getDirectoryHandle("appuntamenti",{create:true});
+    return a.getDirectoryHandle(date,{create});
+  }
+  async function readDay(date){
+    let dir; try{ dir = await dayDir(date,false); }catch(e){ if(e.name==="NotFoundError") return []; throw e; }
+    const out=[];
+    for await (const [name,h] of dir.entries()){
+      if(h.kind!=="file" || !name.endsWith(".json")) continue;
+      const key=date+"/"+name, c=cache.get(key);
+      try{
+        const f=await h.getFile();
+        if(c && c.lm===f.lastModified && c.size===f.size){ out.push(c.rec); continue; }
+        const rec=JSON.parse(await f.text()); rec.id=name.slice(0,-5); rec.date=date;
+        cache.set(key,{lm:f.lastModified,size:f.size,rec}); out.push(rec);
+      }catch(e){ if(c) out.push(c.rec); } // file in scrittura: riprovo al prossimo giro
+    }
+    return out;
+  }
+  let syncing=null, lastOk=null, lostWhy="";
+  function sync(force){
+    if(!root) return Promise.resolve();
+    if(syncing && !force) return syncing;
+    syncing = (async()=>{
+      try{
+        await root.getDirectoryHandle("appuntamenti",{create:true}); // se la cartella è stata cancellata qui dà errore
+        const next={};
+        for(const d of DAYS){ (await readDay(iso(addDays(weekStart,d.dow-1)))).forEach(r=>next[r.id]=r); }
+        const sig=JSON.stringify(next);
+        if(sig!==lastSig){ appts=next; lastSig=sig; render(); }
+        lastOk=new Date(); folderUI("ok");
+      }catch(e){ lostWhy = e && e.name==="NotFoundError" ? "gone" : "net"; folderUI("lost"); throw e; }
+      finally{ syncing=null; }
+    })();
+    return syncing.catch(()=>{});
+  }
+
+  store = {
+    async save(id,rec){
+      const dir=await dayDir(rec.date,true), name=id+".json";
+      if(editingBase!==null){
+        let cur;
+        try{ cur=JSON.parse(await (await (await dir.getFileHandle(name)).getFile()).text()); }
+        catch(e){ if(e.name==="NotFoundError") throw {code:"deleted"}; throw e; }
+        if((cur.modificato||"")!==editingBase) throw {code:"changed",by:cur.operatore};
+      }
+      const data={...rec, modificato:new Date().toISOString(), operatore:operatore()};
+      delete data.id; delete data.confirmExtra;
+      const fh=await dir.getFileHandle(name,{create:true});
+      const w=await fh.createWritable(); await w.write(JSON.stringify(data,null,1)); await w.close();
+      await sync(true); scheduleBackup();
+    },
+    async remove(rec){
+      const dir=await dayDir(rec.date,false);
+      await dir.removeEntry(rec.id+".json");
+      cache.delete(rec.date+"/"+rec.id+".json");
+      await sync(true); scheduleBackup();
+    }
+  };
+
+  // ---------- collegamento cartella ----------
+  let savedHandle=null;
+  function folderUI(state){
+    const dot=$("fdot"), t=$("ftext");
+    $("days").classList.toggle("off", state!=="ok");
+    $("fconnect").textContent = root ? "Cambia cartella" : "Scegli cartella condivisa";
+    $("fconnect").classList.toggle("primary", !root && !savedHandle);
+    $("freconnect").hidden = !(state==="ask");
+    if(state==="ok"){
+      dot.className="dot ok";
+      t.textContent=`Cartella «${root.name}» collegata · aggiornata alle ${lastOk.toLocaleTimeString("it-IT")} · si aggiorna da sola ogni 5 secondi`;
+      const hint="Scrivi il tuo nome in «Operatore», così si vede chi ha inserito o modificato ogni paziente.";
+      if(!operatore()) $("status").textContent=hint; else if($("status").textContent===hint) $("status").textContent="";
+    }else if(state==="ask"){
+      dot.className="dot warn";
+      t.textContent=`Per continuare, consenti di nuovo l'accesso alla cartella «${savedHandle.name}».`;
+      $("freconnect").textContent=`Riconnetti «${savedHandle.name}»`;
+    }else if(state==="lost"){
+      dot.className="dot";
+      t.textContent = lostWhy==="gone"
+        ? `La cartella condivisa «${root.name}» non esiste più: forse è stata cancellata o spostata. Ricreala, sceglila con «Cambia cartella» e poi usa «Cartelle e backup» › «Ricostruisci l'agenda dal backup».`
+        : "La cartella condivisa non è raggiungibile (rete o permesso). Controlla la connessione: riprovo da solo.";
+    }else{
+      dot.className="dot";
+      t.textContent="Nessuna cartella collegata. Scegli la cartella condivisa dell'agenda, la stessa su entrambi i computer.";
+    }
+    migrateUI();
+  }
+  function flashFolder(){ const b=$("folderbar"); b.style.outline="2px solid var(--warn)"; setTimeout(()=>b.style.outline="",1200); }
+
+  async function useHandle(h){
+    root=h; savedHandle=h; await idb.set("dir",h);
+    cache.clear(); lastSig=""; appts={}; render();
+    await sync(true); scheduleBackup(); bkRender(); writeWarning(h);
+  }
+  async function writeWarning(h){
+    const name="NON CANCELLARE - agenda pazienti.txt";
+    try{
+      try{ await h.getFileHandle(name); return; }catch(e){ if(e.name!=="NotFoundError") return; }
+      const w=await (await h.getFileHandle(name,{create:true})).createWritable();
+      await w.write("ATTENZIONE: questa cartella contiene l'agenda dei pazienti dello studio.\r\nNON cancellare, spostare o rinominare questa cartella né la sottocartella «appuntamenti».\r\nL'agenda si usa solo dall'app «Agenda pazienti» in Google Chrome o Microsoft Edge.\r\n");
+      await w.close();
+    }catch(e){}
+  }
+  $("fconnect").addEventListener("click",async()=>{
+    try{
+      const h=await window.showDirectoryPicker({id:"agenda-pazienti",mode:"readwrite"});
+      await useHandle(h);
+    }catch(e){ if(e.name!=="AbortError"){ $("ftext").textContent="Non posso usare questa cartella: "+(e.message||e.name); } }
+  });
+  $("freconnect").addEventListener("click",async()=>{
+    try{
+      if(await savedHandle.requestPermission({mode:"readwrite"})==="granted"){
+        for(const k of [1,2]) if(BK[k].saved && !BK[k].dir){ try{ await BK[k].saved.requestPermission({mode:"readwrite"}); }catch(e){} }
+        await activateAll();
+      } else folderUI("ask");
+    }
+    catch(e){ folderUI("none"); }
+  });
+
+  // ---------- importazione (dati vecchi del browser o file di backup) ----------
+  function localOld(){ try{ return JSON.parse(ls.get("agenda.appts")||"{}")||{}; }catch(e){ return {}; } }
+  function migrateUI(){
+    const n=Object.keys(localOld()).length;
+    $("fmigrate").hidden = !(root && n);
+    $("fmigrate").textContent = `Copia nella cartella i ${n} pazienti salvati in questo browser`;
+    $("imp").hidden = !root;
+  }
+  async function importRecords(obj){
+    let n=0, skip=0;
+    for(const k in obj){
+      const r=obj[k]; if(!r || !r.date) continue;
+      const dir=await dayDir(r.date,true);
+      try{ await dir.getFileHandle(k+".json"); skip++; continue; }catch(e){}
+      const data={...r, modificato:r.modificato||new Date().toISOString(), operatore:r.operatore||operatore()}; delete data.id;
+      const w=await (await dir.getFileHandle(k+".json",{create:true})).createWritable();
+      await w.write(JSON.stringify(data,null,1)); await w.close(); n++;
+    }
+    await sync(true);
+    return {n,skip};
+  }
+  $("fmigrate").addEventListener("click",async()=>{
+    try{ const {n,skip}=await importRecords(localOld()); try{ localStorage.removeItem("agenda.appts"); }catch(e){}
+      migrateUI(); $("status").textContent=`Copiati ${n} pazienti nella cartella condivisa${skip?` (${skip} c'erano già)`:""}.`; }
+    catch(e){ $("status").textContent="Copia non riuscita: controlla che la cartella sia raggiungibile."; }
+  });
+  $("imp").addEventListener("click",()=>$("impfile").click());
+  $("impfile").addEventListener("change",async e=>{
+    const f=e.target.files[0]; if(!f) return;
+    try{ const j=JSON.parse(await f.text()); const {n,skip}=await importRecords(j.appuntamenti||j);
+      $("status").textContent=`Importati ${n} pazienti dal backup${skip?` (${skip} c'erano già)`:""}.`; }
+    catch(err){ $("status").textContent="Il file scelto non è un backup valido dell'agenda."; }
+    e.target.value="";
+  });
+
+  // ---------- percorsi e doppio backup ----------
+  // Percorsi (per aprire le cartelle da Esplora file) salvati su questo PC; le cartelle
+  // di backup restano memorizzate nel browser. Ogni backup è un file JSON completo,
+  // compatibile con «Importa backup».
+  const BK = {1:{dir:null,saved:null,state:"none",err:"",last:""}, 2:{dir:null,saved:null,state:"none",err:"",last:""}};
+  const BKNAME = "Agenda_pazienti_backup";
+  let bkTimer=null, bkForce=false;
+  function paths(){ try{ return JSON.parse(ls.get("agenda.percorsi")||"{}")||{}; }catch(e){ return {}; } }
+  function setPath(k,v){ const p=paths(); p[k]=v; ls.set("agenda.percorsi",JSON.stringify(p)); }
+  function fileUrl(p){
+    p=String(p||"").trim().replace(/^"|"$/g,""); if(!p) return "";
+    if(/^\\\\/.test(p)) return "file://"+p.slice(2).replace(/\\/g,"/").split("/").filter(Boolean).map(encodeURIComponent).join("/")+"/";
+    if(/^[a-zA-Z]:[\\\/]/.test(p)) return "file:///"+p[0]+":/"+p.slice(3).replace(/\\/g,"/").split("/").filter(Boolean).map(encodeURIComponent).join("/")+"/";
+    return "";
+  }
+  const hhmm = () => new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
+  async function collectAll(){ // dà errore se la cartella condivisa non è raggiungibile
+    const a=await root.getDirectoryHandle("appuntamenti",{create:true});
+    const out={};
+    for await (const [name,h] of a.entries()){ if(h.kind==="directory" && /^\d{4}-\d{2}-\d{2}$/.test(name)) (await readDay(name)).forEach(r=>{ const x={...r}; delete x.id; out[r.id]=x; }); }
+    return out;
+  }
+  async function readJson(dir,name){ try{ return JSON.parse(await (await (await dir.getFileHandle(name)).getFile()).text()); }catch(e){ if(e.name==="NotFoundError"||e instanceof SyntaxError) return null; throw e; } }
+  async function writeJson(dir,name,obj){ const w=await (await dir.getFileHandle(name,{create:true})).createWritable(); await w.write(JSON.stringify(obj,null,1)); await w.close(); }
+  function slotError(n,e){
+    const b=BK[n]; b.dir=null;
+    if(e && e.name==="NotFoundError"){ b.state="bad"; b.err=`La cartella «${b.saved?b.saved.name:"?"}» non esiste più: forse è stata cancellata o spostata. Ricreala e premi «Riattiva», oppure scegline un'altra.`; }
+    else if(e && (e.name==="NotAllowedError"||e.name==="SecurityError")){ b.state="warn"; b.err="Chrome chiede di nuovo il permesso: premi «Riattiva»."; }
+    else { b.state="bad"; b.err="Non riesco a scrivere nella cartella (rete scollegata o NAS spento?). Controlla e premi «Riattiva»."; }
+  }
+  async function runBackup(force){
+    if(!root || (!BK[1].dir && !BK[2].dir)){ bkRender(); return; }
+    let all; try{ all=await collectAll(); }catch(e){ bkRender(); return; } // cartella condivisa sparita: non tocco i backup
+    const n=Object.keys(all).length;
+    const payload={app:"agenda-pazienti",versione:2,esportato:new Date().toISOString(),postazione:operatore()||"",
+      cartella_condivisa:{nome:root.name,percorso:paths().dati||""}, appuntamenti:all};
+    for(const k of [1,2]){
+      const b=BK[k]; if(!b.dir) continue;
+      try{
+        const prev=await readJson(b.dir,BKNAME+"_ultimo.json");
+        const pn=prev&&prev.appuntamenti?Object.keys(prev.appuntamenti).length:0;
+        if(!force && pn>=5 && n<pn*0.5){ // protezione: la cartella condivisa si è svuotata all'improvviso
+          b.state="warn"; b.err=`Nella cartella condivisa ci sono solo ${n} appuntamenti contro i ${pn} dell'ultimo backup: per sicurezza NON sovrascrivo il backup. Se è tutto giusto premi «Fai il backup adesso», altrimenti usa «Ricostruisci l'agenda dal backup».`;
+          continue;
+        }
+        await writeJson(b.dir,BKNAME+"_ultimo.json",payload);
+        await writeJson(b.dir,BKNAME+"_"+iso(new Date())+".json",payload);
+        b.state="ok"; b.err=""; b.last=hhmm(); b.count=n;
+      }catch(e){ slotError(k,e); }
+    }
+    bkRender();
+  }
+  function scheduleBackup(){ clearTimeout(bkTimer); bkTimer=setTimeout(()=>runBackup(false),2500); }
+  function bkLine(){
+    const el=$("bkline"); if(!el) return; let bad=false;
+    const parts=[1,2].map(k=>{ const b=BK[k];
+      if(b.state==="ok") return `Backup ${k} ✓ ${b.last}`;
+      if(b.state==="bad"){ bad=true; return `Backup ${k}: cartella non trovata`; }
+      if(b.state==="warn"){ bad=true; return `Backup ${k}: da controllare`; }
+      if(b.dir) return `Backup ${k}: attivo`;
+      if(b.saved){ bad=true; return `Backup ${k}: da riattivare`; }
+      return `Backup ${k}: non impostato`; });
+    el.textContent=parts.join(" · "); el.classList.toggle("bad",bad);
+  }
+  function el(tag,attrs,...kids){ const n=document.createElement(tag); for(const k in (attrs||{})){ if(k==="class") n.className=attrs[k]; else if(k.startsWith("on")) n.addEventListener(k.slice(2),attrs[k]); else n.setAttribute(k,attrs[k]); } kids.forEach(c=>c!=null&&n.append(c)); return n; }
+  function pathBlock(key,label,nameNow){
+    const frag=[], val=paths()[key]||"";
+    const inp=el("input",{type:"text",id:"path-"+key,spellcheck:"false",placeholder:"es. \\\\NAS\\Studio\\Agenda  oppure  Z:\\Agenda",value:val});
+    inp.addEventListener("change",()=>{ setPath(key,inp.value.trim()); bkRender(); });
+    frag.push(el("label",{for:"path-"+key},label), inp);
+    const last=val.split(/[\\\/]/).filter(Boolean).pop();
+    if(val && nameNow && last && last.toLowerCase()!==nameNow.toLowerCase())
+      frag.push(el("div",{class:"warnline"},`Attenzione: il percorso finisce con «${last}» ma la cartella collegata si chiama «${nameNow}». Controlla che sia quella giusta.`));
+    const row=el("div",{class:"row"});
+    const url=fileUrl(val); if(url) row.append(el("a",{class:"btn",href:url,target:"_blank",rel:"noopener"},"Apri cartella"));
+    if(val){ const cp=el("button",{type:"button",class:"btn"},"Copia percorso");
+      cp.addEventListener("click",async()=>{ try{ await navigator.clipboard.writeText(val); cp.textContent="Copiato"; }catch(e){ inp.focus(); inp.select(); cp.textContent="Selezionato: Ctrl+C"; } setTimeout(()=>cp.textContent="Copia percorso",2500); });
+      row.append(cp); }
+    return {frag,row};
+  }
+  function bkRender(){
+    bkLine();
+    if($("bkscrim").hidden) return;
+    // cartella condivisa
+    const s0=$("bkslot0"); s0.textContent="";
+    s0.className="bkslot "+(root&&$("fdot").classList.contains("ok")?"ok":root?"bad":"");
+    s0.append(el("h3",{},el("span",{class:"dot"+(root&&$("fdot").classList.contains("ok")?" ok":"")}),"Cartella condivisa (agenda)"));
+    s0.append(el("div",{class:"st"}, root ? $("ftext").textContent : "Nessuna cartella collegata: sceglila con «Scegli cartella condivisa»."));
+    const p0=pathBlock("dati","Percorso completo, da copiare dalla barra degli indirizzi di Esplora file:",root&&root.name);
+    s0.append(...p0.frag);
+    p0.row.prepend(el("button",{type:"button",class:"btn",onclick:()=>$("fconnect").click()}, root?"Cambia cartella":"Scegli cartella"));
+    s0.append(p0.row);
+    // backup
+    for(const k of [1,2]){
+      const b=BK[k], box=$("bkslot"+k); box.textContent="";
+      box.className="bkslot "+(b.state==="ok"?"ok":b.state==="warn"?"warn":b.state==="bad"?"bad":"");
+      box.append(el("h3",{},el("span",{class:"dot"+(b.state==="ok"?" ok":b.state==="warn"?" warn":"")}),k===1?"Backup 1":"Backup 2 (doppio backup)"));
+      let st;
+      if(b.state==="ok") st=`Attivo · cartella «${b.dir.name}» · ultimo backup alle ${b.last} (${b.count} appuntamenti)`;
+      else if(b.err) st=b.err;
+      else if(b.saved && !b.dir) st=`Cartella «${b.saved.name}» memorizzata: premi «Riattiva» per riprendere i backup.`;
+      else if(b.dir) st=`Cartella «${b.dir.name}» collegata: il backup parte alla prossima modifica o con «Fai il backup adesso».`;
+      else st="Nessuna cartella scelta.";
+      box.append(el("div",{class:"st"},st));
+      const pb=pathBlock("bk"+k,"Percorso completo, per aprirla da Esplora file:",(b.dir||b.saved||{}).name);
+      box.append(...pb.frag);
+      pb.row.prepend(el("button",{type:"button",class:"btn"+(b.saved?"":" primary"),onclick:()=>chooseBk(k)}, b.saved?"Cambia cartella":"Scegli cartella"));
+      if(b.saved && !b.dir) pb.row.append(el("button",{type:"button",class:"btn primary",onclick:()=>resumeBk(k)},"Riattiva"));
+      if(b.saved) pb.row.append(el("button",{type:"button",class:"btn danger",onclick:()=>forgetBk(k)},"Scollega"));
+      box.append(pb.row);
+    }
+    $("bkrestore").disabled = !root;
+  }
+  function bkMsg(t){ $("bkmsg").textContent=t; $("bkmsg").hidden=!t; }
+  async function chooseBk(k){
+    try{
+      const dir=await window.showDirectoryPicker({id:"agenda-backup-"+k,mode:"readwrite"});
+      const other=BK[k===1?2:1].saved;
+      if(other && await other.isSameEntry(dir).catch(()=>false)){ bkMsg("Hai scelto la stessa cartella per i due backup: per il doppio backup scegline una diversa, meglio su un altro disco o PC."); return; }
+      if(root){
+        if(await root.isSameEntry(dir).catch(()=>false)){ bkMsg("Questa è la cartella condivisa dell'agenda: il backup va messo in un'altra cartella."); return; }
+        const inside=await root.resolve(dir).catch(()=>null);
+        if(inside){ bkMsg("Questa cartella è dentro la cartella condivisa: se qualcuno cancella l'agenda sparirebbe anche il backup. Scegline una fuori."); return; }
+      }
+      const b=BK[k]; b.dir=dir; b.saved=dir; b.state="none"; b.err="";
+      await idb.set("bk"+k,dir);
+      const pv=paths()["bk"+k]||""; if(pv && !pv.toLowerCase().endsWith(dir.name.toLowerCase())) setPath("bk"+k,"");
+      bkMsg(""); await runBackup(false);
+      if(!paths()["bk"+k]) setTimeout(()=>{ const i=$("path-bk"+k); if(i) i.focus(); },50);
+    }catch(e){ if(e.name!=="AbortError") bkMsg("Non riesco a usare quella cartella: scegline un'altra."); }
+  }
+  async function resumeBk(k){
+    const b=BK[k];
+    try{
+      if(!b.saved) return chooseBk(k);
+      if(await b.saved.requestPermission({mode:"readwrite"})==="granted"){ b.dir=b.saved; b.state="none"; b.err=""; await runBackup(false); }
+      else { b.state="warn"; b.err="Permesso non concesso: questa cartella non riceve i backup."; bkRender(); }
+    }catch(e){ chooseBk(k); }
+  }
+  async function forgetBk(k){ const b=BK[k]; b.dir=null; b.saved=null; b.state="none"; b.err=""; await idb.set("bk"+k,null); bkRender(); }
+  // ricostruzione: prende il backup più recente tra i due e rimette nella cartella condivisa i pazienti mancanti
+  let restoreArmed=null;
+  async function newestBackup(){
+    let best=null;
+    for(const k of [1,2]){
+      const d=BK[k].dir||BK[k].saved; if(!d) continue;
+      try{ if(BK[k].dir===null && (await d.queryPermission({mode:"readwrite"}))!=="granted") await d.requestPermission({mode:"readwrite"}); }catch(e){}
+      try{ const j=await readJson(d,BKNAME+"_ultimo.json"); if(j&&j.appuntamenti&&(!best||j.esportato>best.j.esportato)) best={j,k}; }catch(e){}
+    }
+    return best;
+  }
+  $("bkrestore").addEventListener("click",async()=>{
+    if(!root){ bkMsg("Prima collega la cartella condivisa (anche nuova e vuota)."); return; }
+    if(!restoreArmed){
+      const best=await newestBackup();
+      if(!best){ bkMsg("Non trovo nessun backup: collega o riattiva una cartella di backup. In alternativa usa «Importa backup» e scegli il file a mano."); return; }
+      const n=Object.keys(best.j.appuntamenti).length;
+      restoreArmed=best;
+      $("bkrestore").textContent=`Conferma: rimetti ${n} appuntamenti (backup ${best.k} del ${new Date(best.j.esportato).toLocaleString("it-IT",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"})})`;
+      $("bkrestore").classList.add("danger");
+      bkMsg("Vengono aggiunti solo gli appuntamenti che mancano nella cartella condivisa: quelli già presenti non vengono toccati.");
+      setTimeout(()=>{ if(restoreArmed===best){ restoreArmed=null; $("bkrestore").textContent="Ricostruisci l'agenda dal backup"; $("bkrestore").classList.remove("danger"); } },15000);
+      return;
+    }
+    const best=restoreArmed; restoreArmed=null;
+    $("bkrestore").textContent="Ricostruisci l'agenda dal backup"; $("bkrestore").classList.remove("danger");
+    try{ const {n,skip}=await importRecords(best.j.appuntamenti); bkMsg(`Fatto: rimessi ${n} appuntamenti nella cartella condivisa${skip?` (${skip} c'erano già)`:""}.`); await runBackup(true); }
+    catch(e){ bkMsg("Ricostruzione non riuscita: controlla che la cartella condivisa sia raggiungibile."); }
+  });
+  $("bknow").addEventListener("click",async()=>{
+    if(!BK[1].dir && !BK[2].dir){ for(const k of [1,2]) if(BK[k].saved) await resumeBk(k); }
+    if(!BK[1].dir && !BK[2].dir){ bkMsg("Scegli almeno una cartella di backup."); bkRender(); return; }
+    if(!root){ bkMsg("Collega prima la cartella condivisa."); return; }
+    await runBackup(true); bkMsg("Backup fatto alle "+hhmm()+".");
+  });
+  $("bkopen").addEventListener("click",()=>{ bkMsg(""); $("bkscrim").hidden=false; bkRender(); });
+  $("bkclose").addEventListener("click",()=>$("bkscrim").hidden=true);
+  $("bkscrim").addEventListener("click",e=>{ if(e.target===$("bkscrim")) $("bkscrim").hidden=true; });
+  document.addEventListener("keydown",e=>{ if(e.key==="Escape" && !$("bkscrim").hidden) $("bkscrim").hidden=true; });
+  // ---------- avvio automatico delle cartelle ----------
+  // Se Chrome ha il permesso («Consenti a ogni visita») tutto si collega da solo.
+  // Altrimenti compare una sola schermata: un clic riattiva insieme cartella condivisa e backup.
+  async function perm(d){ try{ return await d.queryPermission({mode:"readwrite"}); }catch(e){ return "denied"; } }
+  function savedAll(){ return [savedHandle,BK[1].saved,BK[2].saved].filter(Boolean); }
+  async function activateAll(){
+    for(const k of [1,2]) if(BK[k].saved && await perm(BK[k].saved)==="granted"){ BK[k].dir=BK[k].saved; if(BK[k].state!=="ok"){ BK[k].state="none"; BK[k].err=""; } }
+    if(savedHandle){ if(await perm(savedHandle)==="granted"){ await useHandle(savedHandle); clearTimeout(bkTimer); await runBackup(false); } else folderUI("ask"); }
+    else if(BK[1].dir||BK[2].dir) bkLine();
+    bkLine();
+  }
+  async function autoStart(){
+    try{ const h=await idb.get("dir"); if(h) savedHandle=h; }catch(e){}
+    for(const k of [1,2]){ try{ const d=await idb.get("bk"+k); if(d) BK[k].saved=d; }catch(e){} }
+    const missing=[]; for(const d of savedAll()) if(await perm(d)!=="granted") missing.push(d);
+    if(!missing.length){ await activateAll(); }
+    else {
+      $("gatetext").textContent = `Premi il pulsante per collegare ${missing.map(d=>"«"+d.name+"»").join(", ").replace(/, ([^,]*)$/," e $1")}.`;
+      $("gate").hidden=false; setTimeout(()=>$("gatebtn").focus(),50);
+    }
+    bkLine();
+    setInterval(()=>{ if(root) runBackup(false); },10*60*1000); // controllo periodico: si accorge se una cartella sparisce
+  }
+  let gateBusy=false;
+  async function openGate(){
+    if(gateBusy) return; gateBusy=true; $("gatebtn").textContent="Collegamento…";
+    for(const d of savedAll()){
+      if(await perm(d)==="granted") continue;
+      try{ await d.requestPermission({mode:"readwrite"}); }catch(e){}
+    }
+    $("gate").hidden=true; gateBusy=false; $("gatebtn").textContent="Apri l'agenda";
+    await activateAll();
+    const still=savedAll().filter(()=>true); let miss=0; for(const d of still) if(await perm(d)!=="granted") miss++;
+    if(miss) $("status").textContent="Alcune cartelle non sono state autorizzate: usa «Riconnetti» o «Cartelle e backup» › «Riattiva».";
+  }
+  $("gatebtn").addEventListener("click",openGate);
+  $("gate").addEventListener("click",e=>{ if(e.target===$("gate")) openGate(); });
+
+
+  // ---------- app installabile ----------
+  let installEvt=null;
+  window.addEventListener("beforeinstallprompt",e=>{ e.preventDefault(); installEvt=e; $("installbtn").hidden=false; });
+  $("installbtn").addEventListener("click",async()=>{ if(!installEvt) return; installEvt.prompt(); try{ await installEvt.userChoice; }catch(e){} installEvt=null; $("installbtn").hidden=true; });
+  window.addEventListener("appinstalled",()=>{ $("installbtn").hidden=true; $("status").textContent="App installata: la trovi nel menu Start e sul desktop come «Agenda pazienti»."; });
+  if("serviceWorker" in navigator && (location.protocol==="https:"||location.hostname==="localhost")) navigator.serviceWorker.register("sw.js").catch(()=>{});
+
+  // ---------- avvio ----------
+  render();
+  if(!("showDirectoryPicker" in window)){
+    $("folderbar").innerHTML='<span class="dot"></span><span class="ftext">Questo browser non può usare una cartella condivisa. Apri il file con <b>Google Chrome</b> o <b>Microsoft Edge</b>.</span>';
+    $("days").classList.add("off");
+  }else{
+    folderUI("none");
+    autoStart();
+    setInterval(()=>{ if(root && document.visibilityState==="visible" && $("scrim").hidden) sync(); },5000);
+    document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") sync(); });
+  }
+})();
+</script>
+
+</body>
+</html>

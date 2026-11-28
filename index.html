@@ -157,6 +157,20 @@ select{border:1px solid var(--line);background:var(--surface);border-radius:8px;
 .closed{padding:8px 10px;border-radius:6px;font-size:.85rem;color:var(--bad);background:var(--bad-soft);opacity:.8}
 .addx:disabled{border-color:var(--bad);color:var(--bad);cursor:not-allowed;opacity:.8}
 .status{font-size:.8rem;color:var(--muted);margin-top:14px}
+.scrim.bgscrim{background:transparent;align-items:flex-start;justify-content:flex-end;pointer-events:none}
+.bgmodal{pointer-events:auto;max-width:400px;display:flex;flex-direction:column;gap:12px;box-shadow:0 12px 40px color-mix(in srgb,var(--ink) 25%,transparent);margin-top:60px}
+.bgmodal .hint{margin:0;font-size:.86rem;color:var(--muted)}
+.swatches{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.sw{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 2px;border-radius:10px;font-size:.74rem;color:var(--ink);text-align:center}
+.sw:hover{background:var(--free)}
+.sw:focus-visible{outline:2px solid var(--accent)}
+.sw i{display:block;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);box-shadow:inset 0 0 0 3px var(--surface)}
+.sw[aria-checked="true"] i{border:2px solid var(--accent);box-shadow:inset 0 0 0 3px var(--surface),0 0 0 2px var(--accent-soft)}
+.sw[aria-checked="true"]{font-weight:600}
+.bgcustom{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:.86rem;color:var(--muted)}
+.bgcustom input{width:48px;height:32px;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:2px;cursor:pointer}
+.bgnow{font-size:.86rem;padding:8px 10px;border-radius:8px;background:var(--accent-soft)}
+.bgnow b{font-family:var(--f-mono);font-weight:500}
 /* modale */
 .scrim{position:fixed;inset:0;background:color-mix(in srgb,var(--ink) 45%,transparent);display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));z-index:20}
 .modal{background:var(--surface);border-radius:14px;width:100%;max-width:460px;max-height:100%;overflow:auto;padding:20px;border:1px solid var(--line)}
@@ -212,6 +226,7 @@ form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
       <button class="btn" id="next" aria-label="Settimana successiva">→</button>
       <button class="btn" id="thisweek">Oggi</button>
       <button class="btn" id="listbtn" type="button">Elenco pazienti</button>
+      <button class="btn" id="bgbtn" type="button" aria-haspopup="dialog">Colore sfondo</button>
       <button class="btn primary" id="installbtn" type="button" hidden>Installa app</button>
     </div>
   </header>
@@ -249,6 +264,18 @@ form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   </div>
 </div>
 
+<div class="scrim bgscrim" id="bgscrim" hidden>
+  <div class="modal bgmodal" role="dialog" aria-modal="true" aria-labelledby="bgtitle">
+    <div class="lhead"><h2 id="bgtitle">Colore sfondo</h2><button class="btn" type="button" id="bgclose">Chiudi</button></div>
+    <p class="hint">Clicca un colore: lo sfondo cambia subito, così vedi l'effetto sull'agenda. La scelta resta salvata su questo PC.</p>
+    <div class="swatches" id="swatches" role="radiogroup" aria-label="Colori di sfondo"></div>
+    <div class="bgcustom">
+      <label for="bgpick">Oppure un colore a scelta</label>
+      <input type="color" id="bgpick" value="#f3f5f6">
+    </div>
+    <div class="bgnow" id="bgnow"></div>
+  </div>
+</div>
 <div class="scrim" id="bkscrim" hidden>
   <div class="modal bkmodal" role="dialog" aria-modal="true" aria-labelledby="bktitle">
     <div class="lhead"><h2 id="bktitle">Cartelle e backup</h2><button class="btn" type="button" id="bkclose">Chiudi</button></div>
@@ -1119,6 +1146,55 @@ form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   $("gatebtn").addEventListener("click",openGate);
   $("gate").addEventListener("click",e=>{ if(e.target===$("gate")) openGate(); });
 
+
+  // ---------- colore di sfondo (prova) ----------
+  const PALETTE=[
+    {n:"Predefinito",l:"#f3f5f6",d:"#0f1619"},
+    {n:"Bianco",l:"#ffffff",d:"#141a1e"},
+    {n:"Grigio perla",l:"#e9ebee",d:"#16181b"},
+    {n:"Avorio",l:"#f7f4ec",d:"#1a1813"},
+    {n:"Sabbia",l:"#efe8dc",d:"#1d1a15"},
+    {n:"Pesca",l:"#fbeee3",d:"#1d1611"},
+    {n:"Rosa cipria",l:"#f6e9ec",d:"#1c1316"},
+    {n:"Lavanda",l:"#ece9f6",d:"#15131d"},
+    {n:"Cielo",l:"#e6eef9",d:"#10151f"},
+    {n:"Acqua",l:"#e2f0f4",d:"#0f181c"},
+    {n:"Menta",l:"#e3f3ef",d:"#0f1b19"},
+    {n:"Salvia",l:"#e7efe6",d:"#121a14"}
+  ];
+  const darkMQ=window.matchMedia("(prefers-color-scheme: dark)");
+  const isDark=()=>{ const t=document.documentElement.getAttribute("data-theme"); return t ? t==="dark" : darkMQ.matches; };
+  function bgSaved(){ try{ return JSON.parse(ls.get("agenda.sfondo")||"null"); }catch(e){ return null; } }
+  function applyBg(){
+    const c=bgSaved(), root=document.documentElement;
+    if(!c || c.n==="Predefinito") root.style.removeProperty("--bg");
+    else root.style.setProperty("--bg", isDark() ? (c.d||c.l) : c.l);
+    renderBg();
+  }
+  function setBg(c){ ls.set("agenda.sfondo",JSON.stringify(c)); applyBg(); }
+  function renderBg(){
+    if($("bgscrim").hidden) return;
+    const c=bgSaved()||PALETTE[0], box=$("swatches"); box.textContent="";
+    PALETTE.forEach(p=>{
+      const b=document.createElement("button"); b.type="button"; b.className="sw"; b.setAttribute("role","radio");
+      b.setAttribute("aria-checked", String(c.n===p.n && c.l===p.l));
+      const dot=document.createElement("i"); dot.style.background=isDark()?p.d:p.l;
+      b.append(dot, document.createTextNode(p.n));
+      b.addEventListener("click",()=>setBg(p));
+      box.appendChild(b);
+    });
+    $("bgpick").value = c.l;
+    $("bgnow").innerHTML="";
+    const t=document.createElement("span"); t.textContent=`Colore attuale: ${c.n} `; const code=document.createElement("b"); code.textContent=c.l.toUpperCase();
+    $("bgnow").append(t, code, document.createTextNode(" — quando hai deciso, dimmi il nome e lo rendo definitivo per tutti e due i PC."));
+  }
+  $("bgpick").addEventListener("input",e=>setBg({n:"Personalizzato",l:e.target.value,d:null}));
+  $("bgbtn").addEventListener("click",()=>{ $("bgscrim").hidden=!$("bgscrim").hidden; renderBg(); });
+  $("bgclose").addEventListener("click",()=>$("bgscrim").hidden=true);
+  document.addEventListener("keydown",e=>{ if(e.key==="Escape" && !$("bgscrim").hidden) $("bgscrim").hidden=true; });
+  darkMQ.addEventListener?.("change",applyBg);
+  new MutationObserver(applyBg).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+  applyBg();
 
   // ---------- app installabile ----------
   let installEvt=null;

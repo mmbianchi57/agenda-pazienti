@@ -14,7 +14,7 @@
 <style>
 /* Layout: due colonne-giorno affiancate (lun / mer) come un registro d'ambulatorio, una colonna su telefono */
 :root{
-  --bg:#efe8dc; --surface:#ffffff; --ink:#000000; --muted:#000000; --line:#dbe2e6;
+  --bg:#9cb0ad; --surface:#ffffff; --ink:#000000; --muted:#000000; --line:#dbe2e6;
   --accent-fill:#8fd0d4; --bad-fill:#f2b3ab; color-scheme:light;
   --accent:#0e6d74; --accent-soft:#e1f0f0; --free:#f7f9fa;
   --ok:#2f7d4b; --ok-soft:#e3f2e8; --warn:#9a6212; --warn-soft:#f8eedc; --bad:#a63a32; --bad-soft:#f8e4e1;
@@ -1161,6 +1161,7 @@ form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 
   // ---------- colore di sfondo (prova) ----------
   const PALETTE=[
+    {n:"Grigio-verde",l:"#9cb0ad",d:"#1a2120"},
     {n:"Originale",l:"#f3f5f6",d:"#0f1619"},
     {n:"Bianco",l:"#ffffff",d:"#141a1e"},
     {n:"Grigio perla",l:"#e9ebee",d:"#16181b"},
@@ -1186,7 +1187,7 @@ form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   function setBg(c){ ls.set("agenda.sfondo",JSON.stringify(c)); applyBg(); }
   function renderBg(){
     if($("bgscrim").hidden) return;
-    const c=bgSaved()||{n:"Sabbia",l:"#efe8dc",d:"#1d1a15"}, box=$("swatches"); box.textContent="";
+    const c=bgSaved()||{n:"Grigio-verde",l:"#9cb0ad",d:"#1a2120"}, box=$("swatches"); box.textContent="";
     PALETTE.forEach(p=>{
       const b=document.createElement("button"); b.type="button"; b.className="sw"; b.setAttribute("role","radio");
       b.setAttribute("aria-checked", String(c.n===p.n && c.l===p.l));
